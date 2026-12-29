@@ -1,0 +1,28 @@
+XGC Zenoh SDK packaging
+
+The XGC-authored packaging scripts, workflow definitions, tests and
+documentation are covered by LicenseRef-XGC-NonCommercial-1.0 in LICENSE.
+That grant does not cover Eclipse Zenoh, third-party dependencies, the
+upstream-derived lock files, runtime metadata or Python patch.
+
+Zenoh, zenoh-c, zenoh-cpp and zenoh-python are from Eclipse Zenoh 1.10.2.
+They retain their EPL-2.0 OR Apache-2.0 licenses. See LICENSES/Zenoh.txt
+and the four upstream notices. The upstream repositories, exact source
+revisions and archive digests are in zenoh.lock.
+
+The C++ CMake configuration marks imported targets global for CMake 3.16.
+The Python patch selects the Python 3.8 stable ABI, fixes the Rust source
+revision and pins maturin. These changes use the upstream license terms.
+The C library and router use unchanged upstream implementation files.
+The C helper uses an independently verified Cargo.lock projection.
+
+See redistribution/Cargo-components.tsv for the exact Rust dependency
+sources, checksums and license declarations and Cargo-notices.txt for
+their terms. This index covers all locked inputs, including build tools
+and other platforms. Source archives for MPL-covered components are
+available at their individual URLs in the index at no charge.
+
+Ubuntu 18.04 uses an isolated CPython 3.12 interpreter. Its source metadata
+and notices appear under .xgc2/zenoh-python-1.10.2/ and in the installed
+python/share/licenses/python-build-standalone directory. The complete
+upstream build metadata includes extensions omitted from this runtime.

@@ -1,0 +1,202 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_version:
+        description: Expected .xgc2/product.yml version
+        required: true
+        type: string
+      expected_source_sha:
+        description: Expected source commit SHA of this repository
+        required: true
+        type: string
+      prepare_action:
+        description: Release-train action
+        required: false
+        default: release
+        type: choice
+        options:
+          - release
+          - compatibility-verify
+      apt_overlay_url:
+        description: Optional canonical public APT base URL
+        required: false
+        default: ""
+        type: string
+      dependency_set_digest:
+        description: SHA256 of the resolved release-train dependency set
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  XGC2_EXPECTED_VERSION: ${{ inputs.expected_version }}
+  XGC2_EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+  XGC2_PREPARE_ACTION: ${{ inputs.prepare_action }}
+  XGC2_APT_OVERLAY_URL: ${{ inputs.apt_overlay_url }}
+  XGC2_DEPENDENCY_SET_DIGEST: ${{ inputs.dependency_set_digest }}
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: assert expected version, source and dependency set
+        run: |
+          version="$(sed -n 's/^version:[[:space:]]*//p' .xgc2/product.yml | head -n1)"
+          test "${version}" = "${XGC2_EXPECTED_VERSION}" || { echo "product version ${version} != expected ${XGC2_EXPECTED_VERSION}" >&2; exit 1; }
+          head="$(git rev-parse HEAD)"
+          test "${head}" = "${XGC2_EXPECTED_SOURCE_SHA}" || { echo "HEAD ${head} != expected ${XGC2_EXPECTED_SOURCE_SHA}" >&2; exit 1; }
+          case "$XGC2_PREPARE_ACTION" in release|compatibility-verify) ;; *) exit 1 ;; esac
+          [[ -z "$XGC2_DEPENDENCY_SET_DIGEST" || "$XGC2_DEPENDENCY_SET_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          case "$XGC2_APT_OVERLAY_URL" in
+            "") ;;
+            https://apt.xgroundcontrol.com|https://apt.xgroundcontrol.com/) test -n "$XGC2_DEPENDENCY_SET_DIGEST" ;;
+            *) exit 1 ;;
+          esac
+          .xgc2/scripts/check_source_pins.sh
+
+  build:
+    needs: contract
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-focal-dev:1.0.0@sha256:d41236a6f40b6da579558d0d28ff6065eb1b796b043b29d1baafc3f1f6ab4208
+            distribution: focal
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-focal-dev:1.0.0@sha256:d41236a6f40b6da579558d0d28ff6065eb1b796b043b29d1baafc3f1f6ab4208
+            distribution: focal
+          - arch: amd64
+            runner: ubuntu-latest
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-noble-dev:1.0.0@sha256:c6d65f38a18bf53c3c8826e3bb852775cc7e14d437ec20ec59f4064f83f49f0e
+            distribution: noble
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-noble-dev:1.0.0@sha256:c6d65f38a18bf53c3c8826e3bb852775cc7e14d437ec20ec59f4064f83f49f0e
+            distribution: noble
+          - arch: amd64
+            runner: ubuntu-latest
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-bionic-dev:1.0.5@sha256:f755e998a560ea0d1095f76557cd787f1b7ad706675ae9b79a597f9c7597569c
+            distribution: bionic
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-bionic-dev:1.0.5@sha256:f755e998a560ea0d1095f76557cd787f1b7ad706675ae9b79a597f9c7597569c
+            distribution: bionic
+          - arch: amd64
+            runner: ubuntu-latest
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-jammy-dev:1.0.0@sha256:e55e8ec7adf1429e8c7bff8c5ea3ed27e24870b8d72acf01bde76628547b74d6
+            distribution: jammy
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-jammy-dev:1.0.0@sha256:e55e8ec7adf1429e8c7bff8c5ea3ed27e24870b8d72acf01bde76628547b74d6
+            distribution: jammy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify source pins
+        run: .xgc2/scripts/check_source_pins.sh
+      - name: build and package in the native target image
+        run: |
+          install -d .ci/build-manifests .ci/cargo debs
+          docker pull "${{ matrix.image }}"
+          docker run --rm --network bridge --entrypoint bash \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp -e CARGO_HOME=/w/.ci/cargo \
+            --mount "type=bind,src=${PWD},dst=/w,readonly" -w /w \
+            --mount "type=bind,src=${PWD}/.ci,dst=/w/.ci" \
+            --mount "type=bind,src=${PWD}/debs,dst=/w/debs" \
+            -e PACKAGE_DISTRIBUTION="${{ matrix.distribution }}" \
+            -e TARGET_ARCH="${{ matrix.arch }}" \
+            "${{ matrix.image }}" -euo pipefail -c '
+              test "$(dpkg --print-architecture)" = "$TARGET_ARCH"
+              source zenoh.lock
+              export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" CARGO_BUILD_JOBS="$(nproc)"
+              if (( CARGO_BUILD_JOBS > 4 )); then export CARGO_BUILD_JOBS=4; fi
+              cmake --version
+              rustc --version
+              cargo --version
+              .xgc2/scripts/build_zenoh.sh --out /w/.ci/prefix --jobs "$CARGO_BUILD_JOBS"
+              case "$PACKAGE_DISTRIBUTION" in
+                focal) python_version=3.8 ;;
+                noble) python_version=3.12 ;;
+                bionic)
+                  python_version=3.12
+                  source ".xgc2/zenoh-python-${ZENOH_PYTHON_VERSION}/bionic-runtime.lock"
+                  case "$TARGET_ARCH" in amd64) machine=x86_64 ;; arm64) machine=aarch64 ;; esac
+                  export PYO3_PYTHON="${UV_PYTHON_INSTALL_DIR}/cpython-${XGC2_ZENOH_BIONIC_PYTHON_VERSION}-linux-${machine}-gnu/bin/python3"
+                  export ZENOH_PYTHON_RUNTIME_DIR=/w/.ci/python-runtime
+                  mkdir "$ZENOH_PYTHON_RUNTIME_DIR"
+                  bash ".xgc2/zenoh-python-${ZENOH_PYTHON_VERSION}/bionic-runtime-stage.sh" "$ZENOH_PYTHON_RUNTIME_DIR"
+                  ;;
+                jammy) python_version="" ;;
+              esac
+              if [[ -n "$python_version" ]]; then
+                .xgc2/scripts/build_python_binding.sh --python "$python_version" --arch "$TARGET_ARCH" --out /w/.ci/py
+                export ZENOH_PYTHON_WHEEL_DIR=/w/.ci/py
+              fi
+              .xgc2/scripts/build_deb.sh --prefix "/w/.ci/prefix/zenoh-${TARGET_ARCH}" --arch "$TARGET_ARCH" --output /w/debs
+              .xgc2/scripts/check_package_compliance.sh /w/debs
+            '
+      - name: install the built package and exercise its C C++ daemon and Python consumers
+        run: |
+          docker run --rm --network none --entrypoint bash \
+            --mount "type=bind,src=${PWD},dst=/w,readonly" -w /w \
+            -e PACKAGE_DISTRIBUTION="${{ matrix.distribution }}" \
+            -e TARGET_ARCH="${{ matrix.arch }}" \
+            "${{ matrix.image }}" -euo pipefail -c '
+              test "$(dpkg --print-architecture)" = "$TARGET_ARCH"
+              dpkg -i /w/debs/*.deb
+              dpkg -V xgc-zenoh
+              source zenoh.lock
+              case "$PACKAGE_DISTRIBUTION" in
+                focal) python_version=3.8 ;;
+                noble) python_version=3.12 ;;
+                bionic) python_version=3.12; export PYO3_PYTHON=/opt/xgc2/zenoh/bin/python ;;
+                jammy) python_version="" ;;
+              esac
+              .xgc2/scripts/smoke_pubsub.sh /opt/xgc2/zenoh
+              if [[ -n "$python_version" ]]; then
+                "${PYO3_PYTHON:-python3}" -c "import importlib.metadata, sys, zenoh; v=importlib.metadata.version(\"eclipse-zenoh\"); assert v == sys.argv[1], v; print(\"installed zenoh binding\", v, sys.version, zenoh.__file__)" "$ZENOH_PYTHON_VERSION"
+                if [[ "$PACKAGE_DISTRIBUTION" == bionic ]]; then
+                  "$PYO3_PYTHON" -c "import dbm.dumb, ssl, sysconfig; print(sysconfig.get_config_var(\"LIBDIR\"))"
+                  (cd /opt/xgc2/zenoh/python/share/licenses/python-build-standalone/licenses && sha256sum --check SHA256SUMS)
+                fi
+                .xgc2/scripts/python_interop_gate.sh --prefix /opt/xgc2/zenoh --python "$python_version"
+              else
+                echo "Jammy retains C SDK and daemon-only support"
+              fi
+            '
+      - name: artifact architecture
+        run: |
+          for deb in debs/*.deb; do
+            test "$(dpkg-deb -f "$deb" Architecture)" = "${{ matrix.arch }}"
+            sha256sum "$deb"
+          done
+      - name: trusted build manifest
+        run: |
+          python3 .xgc2/scripts/xgc2_artifact_manifest.py build \
+            --deb-dir debs --output-dir .ci/build-manifests \
+            --product xgc-zenoh \
+            --product-version "$(sed -n 's/^version:[[:space:]]*//p' .xgc2/product.yml | head -n1)" \
+            --distribution "${{ matrix.distribution }}" --architecture "${{ matrix.arch }}" \
+            --source-sha "${GITHUB_SHA}" --ci-run-id "${GITHUB_RUN_ID}" \
+            --ci-workflow "${GITHUB_WORKFLOW}" --ci-workflow-ref "${GITHUB_WORKFLOW_REF}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          include-hidden-files: true
+          retention-days: 14
+          name: xgc-zenoh-${{ matrix.distribution }}-${{ matrix.arch }}
+          path: |
+            debs/*.deb
+            .ci/build-manifests/*.json
