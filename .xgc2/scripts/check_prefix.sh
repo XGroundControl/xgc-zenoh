@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Verification gates for a prepared zenoh prefix.
+# The glibc ceiling defaults to THIS container's own libc: the build runs inside the
+# target distro image, so an artifact may never require a newer glibc than the
+# distro ships. Pass --baseline (or ZENOH_GLIBC_BASELINE) to pin a stricter floor.
+# usage: check_prefix.sh PREFIX --arch amd64|arm64 [--baseline X.Y]
+set -euo pipefail
+
+prefix=""; arch=""; baseline="${ZENOH_GLIBC_BASELINE:-}"
+while (( $# )); do
+  case "$1" in
+    --arch) arch="${2:?}"; shift 2 ;;
+    --baseline) baseline="${2:?}"; shift 2 ;;
+    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
+    *) if [[ -z "${prefix}" && "$1" != -* ]]; then prefix="$1"; shift; else echo "unknown option: $1" >&2; exit 2; fi ;;
+  esac
+done
+[[ -n "${prefix}" && -n "${arch}" ]] || { echo 'usage: check_prefix.sh PREFIX --arch amd64|arm64 [--baseline X.Y]' >&2; exit 2; }
+prefix="$(cd "${prefix}" && pwd -P)"
+if [[ -z "${baseline}" ]]; then
+  baseline="$(ldd --version 2>/dev/null | awk 'NR==1 { print $NF }')"
+fi
+[[ "${baseline}" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "cannot determine the glibc baseline (ldd gave '${baseline}')" >&2; exit 1; }
+
+fail() { echo "zenoh prefix check FAILED: $*" >&2; exit 1; }
+
+[[ -f "${prefix}/include/zenoh.h" ]] || fail "missing include/zenoh.h"
+[[ -f "${prefix}/include/zenoh.hxx" ]] || fail "missing include/zenoh.hxx (zenoh-cpp 1.10.2 headers are required: the C++ target uses ZENOHCXX_ZENOHC)"
+[[ -f "${prefix}/lib/libzenohc.so" ]] || fail "missing lib/libzenohc.so"
+[[ -f "${prefix}/lib/libzenohc.a" ]] || fail "missing lib/libzenohc.a"
+[[ -f "${prefix}/lib/cmake/zenohc/zenohcConfig.cmake" ]] || fail "missing lib/cmake/zenohc/zenohcConfig.cmake"
+[[ -f "${prefix}/lib/cmake/zenohcxx/zenohcxxConfig.cmake" ]] || fail "missing lib/cmake/zenohcxx/zenohcxxConfig.cmake (zenoh-cpp 1.10.2 headers/CMake package required by ZENOHCXX_ZENOHC)"
+[[ -x "${prefix}/bin/zenohd" ]] || fail "missing executable bin/zenohd"
+
+elf="$(readelf -h "${prefix}/lib/libzenohc.so")"
+grep -q 'Class:.*ELF64' <<<"${elf}" || fail "libzenohc.so is not ELF64"
+case "${arch}" in
+  arm64) grep -q 'Machine:.*AArch64' <<<"${elf}" || fail "libzenohc.so is not AArch64" ;;
+  amd64) grep -q 'Machine:.*X86-64' <<<"${elf}" || fail "libzenohc.so is not X86-64" ;;
+  *) fail "unsupported arch ${arch}" ;;
+esac
+zenohd_elf="$(readelf -h "${prefix}/bin/zenohd")"
+grep -q 'Class:.*ELF64' <<<"${zenohd_elf}" || fail "bin/zenohd is not ELF64"
+case "${arch}" in
+  arm64) grep -q 'Machine:.*AArch64' <<<"${zenohd_elf}" || fail "bin/zenohd is not AArch64" ;;
+  amd64) grep -q 'Machine:.*X86-64' <<<"${zenohd_elf}" || fail "bin/zenohd is not X86-64" ;;
+esac
+# Cross checks execute the target daemon against its actual Ubuntu libc.
+run_zenohd() {
+  if [[ "$arch" != "$(dpkg --print-architecture)" ]]; then
+    : "${ZENOH_EMULATOR:?cross checks require a target emulator}"
+    : "${ZENOH_SYSROOT:?cross checks require a target root filesystem}"
+    "$ZENOH_EMULATOR" -L "$ZENOH_SYSROOT" "${prefix}/bin/zenohd" --version
+  else
+    "${prefix}/bin/zenohd" --version
+  fi
+}
+run_zenohd | grep -q '1\.10\.2' || fail "bin/zenohd is not 1.10.2"
+
+for relative in lib/libzenohc.so bin/zenohd; do
+  highest="$(readelf --version-info "${prefix}/${relative}" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n1)"
+  [[ -n "${highest}" ]] || fail "no GLIBC version symbols found in ${relative}"
+  dpkg --compare-versions "${highest#GLIBC_}" le "${baseline}" || \
+    fail "${relative} requires ${highest}, above this distro's GLIBC_${baseline}"
+  echo "${relative}: highest required ${highest} (baseline <= GLIBC_${baseline})"
+done
+
+if [[ -f "${prefix}/SHA256SUMS" ]]; then
+  ( cd "${prefix}" && sha256sum --quiet -c SHA256SUMS ) || fail "SHA256SUMS mismatch"
+else
+  ( cd "${prefix}" && find include lib bin share -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
+  echo "wrote SHA256SUMS"
+fi
+echo "zenoh prefix OK: ${prefix} (${arch})"

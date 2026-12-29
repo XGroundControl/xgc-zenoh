@@ -1,0 +1,21 @@
+{
+  "schema": "xgc.interfaces.v1",
+  "owner": "xgc-zenoh",
+  "provides": [
+    {
+      "id": "zenoh.sdk",
+      "major": 1,
+      "definition": ".xgc2/scripts/build_zenoh.sh",
+      "test": ".xgc2/scripts/check_prefix.sh",
+      "artifact": "xgc-zenoh"
+    },
+    {
+      "id": "zenoh.runtime",
+      "major": 1,
+      "definition": ".xgc2/scripts/build_deb.sh",
+      "test": ".xgc2/scripts/smoke_pubsub.sh",
+      "artifact": "xgc-zenoh"
+    }
+  ],
+  "consumes": []
+}
