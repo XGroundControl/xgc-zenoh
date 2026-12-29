@@ -91,13 +91,13 @@ for name in zenoh-c zenoh zenoh-cpp; do
     fi
   done
 done
-install -Dm0644 "${lock}" "${prefix}/share/xgc2/zenoh.lock"
+install -Dm0644 "${lock}" "${prefix}/share/xgc/zenoh.lock"
 printf '%s  %s\n' \
   "$(get CARGO_LOCK_SHA256)" "${source_c}/Cargo.lock" \
   "$(get OPAQUE_CARGO_LOCK_SHA256)" "${source_c}/build-resources/opaque-types/Cargo.lock" \
   "$(get ZENOH_RUST_CARGO_LOCK_SHA256)" "${source_rust}/Cargo.lock" | sha256sum --check --quiet
 printf 'zenoh-c=%s source=%s zenoh=%s rust=%s arch=%s glibc<=%s\n' \
   "${version}" "$(get ZENOH_C_SHA)" "$(get ZENOH_RUST_SHA)" "${rust_toolchain}" \
-  "${architecture}" "${build_glibc}" > "${prefix}/.xgc2-zenoh-sdk"
+  "${architecture}" "${build_glibc}" > "${prefix}/.xgc-zenoh-sdk"
 "${script_dir}/check_prefix.sh" "${prefix}" --arch "${architecture}" --baseline "${build_glibc}"
 echo "prefix: ${prefix}"

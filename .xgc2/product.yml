@@ -14,8 +14,8 @@ kind: toolchain-apt
 name: Zenoh SDK
 ownership:
   paths:
-  - /opt/xgc2/zenoh
-  - /usr/lib/cmake/xgc2_zenoh
+  - /opt/xgc/zenoh
+  - /usr/lib/cmake/xgc_zenoh
   - /usr/lib/cmake/zenohc
   - /usr/lib/cmake/zenohcxx
   - /usr/lib/python3/dist-packages/zenoh
@@ -23,17 +23,17 @@ ownership:
   - /etc/ld.so.conf.d/xgc-zenoh.conf
 release:
   apt_versions:
-    bionic: 1.10.2-2~bionic
-    focal: 1.10.2-2~focal
-    jammy: 1.10.2-2~jammy
-    noble: 1.10.2-2~noble
+    bionic: 1.10.2-3~bionic
+    focal: 1.10.2-3~focal
+    jammy: 1.10.2-3~jammy
+    noble: 1.10.2-3~noble
   repository: XGroundControl/xgc-zenoh
   ref: main
 schema: xgc2.product.v1
 summary: Zenoh C and C++ SDK, router and Python bindings for supported Ubuntu targets.
 usage:
   install: sudo apt install xgc-zenoh
-  notes: Focal and Noble use the system Python. Bionic uses /opt/xgc2/zenoh/bin/python. Jammy includes
+  notes: Focal and Noble use the system Python. Bionic uses /opt/xgc/zenoh/bin/python. Jammy includes
     the native SDK and router.
-  smoke_test: /opt/xgc2/zenoh/bin/zenohd --version
-version: 1.10.2-2
+  smoke_test: /opt/xgc/zenoh/bin/zenohd --version
+version: 1.10.2-3

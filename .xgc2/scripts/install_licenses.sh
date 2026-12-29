@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 stage="${1:?package root}"
-prefix="$stage/opt/xgc2/zenoh"
+prefix="$stage/opt/xgc/zenoh"
 docs="$stage/usr/share/doc/xgc-zenoh"
 suite="${2:?distribution}"
 cd "$root"
@@ -17,8 +17,8 @@ install -m 0644 redistribution/Cargo-components.tsv redistribution/Cargo-notices
   cat LICENSE
   echo
   echo 'The products installed from the third-party sources listed below retain their own terms.'
-  echo 'The Rust source index and third-party texts are in /opt/xgc2/zenoh/share/licenses/registry/.'
-  echo 'The exact archive identities are in /opt/xgc2/zenoh/share/xgc2/zenoh.lock.'
+  echo 'The Rust source index and third-party texts are in /opt/xgc/zenoh/share/licenses/registry/.'
+  echo 'The exact archive identities are in /opt/xgc/zenoh/share/xgc/zenoh.lock.'
   echo
   while read -r name commit tag digest license_sha notice_sha; do
     if [[ "$name" == zenoh-python ]];then
@@ -45,7 +45,7 @@ install -m 0644 redistribution/Cargo-components.tsv redistribution/Cargo-notices
     echo 'Python: use the Python 3.8 stable ABI, a fixed Zenoh revision and maturin 1.12.6.'
   fi
   if [[ "$suite" == bionic ]]; then
-    echo 'The isolated CPython notices and build metadata are under /opt/xgc2/zenoh/python/share/licenses/python-build-standalone/.'
+    echo 'The isolated CPython notices and build metadata are under /opt/xgc/zenoh/python/share/licenses/python-build-standalone/.'
     echo 'Optional database, Tk and ctypes test extensions have been omitted from this installation.'
   fi
 } > "$docs/copyright"

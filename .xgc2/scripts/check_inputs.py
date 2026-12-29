@@ -62,9 +62,10 @@ def main():
         verify(py / path, source_lock[key])
     verify(ROOT / ".xgc2/zenoh-c-1.10.2/opaque-Cargo.lock", source_lock["OPAQUE_CARGO_LOCK_SHA256"])
     runtime = read_lock(py / "bionic-runtime.lock")
+    require(runtime.get("XGC_ZENOH_BIONIC_PYTHON_PREFIX") == "/opt/xgc/zenoh/python", "bionic runtime prefix")
     for arch in ("amd64", "arm64"):
         verify(py / ("bionic-runtime-metadata-" + arch + ".json"),
-               runtime["XGC2_ZENOH_BIONIC_PYTHON_" + arch.upper() + "_METADATA_SHA256"])
+               runtime["XGC_ZENOH_BIONIC_PYTHON_" + arch.upper() + "_METADATA_SHA256"])
     targets = set()
     for line in (ROOT / "redistribution/maturin-wheels.txt").read_text().splitlines():
         arch, digest, url = line.split()

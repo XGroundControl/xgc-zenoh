@@ -14,27 +14,27 @@ output="${1:?usage: bionic-runtime-stage.sh EMPTY_DIRECTORY}"
 case "$(dpkg --print-architecture)" in
   amd64)
     machine=x86_64
-    exe_sha="${XGC2_ZENOH_BIONIC_PYTHON_AMD64_EXEC_SHA256}"
-    lib_sha="${XGC2_ZENOH_BIONIC_PYTHON_AMD64_LIB_SHA256}"
+    exe_sha="${XGC_ZENOH_BIONIC_PYTHON_AMD64_EXEC_SHA256}"
+    lib_sha="${XGC_ZENOH_BIONIC_PYTHON_AMD64_LIB_SHA256}"
     metadata="${script_dir}/bionic-runtime-metadata-amd64.json"
     ;;
   arm64)
     machine=aarch64
-    exe_sha="${XGC2_ZENOH_BIONIC_PYTHON_ARM64_EXEC_SHA256}"
-    lib_sha="${XGC2_ZENOH_BIONIC_PYTHON_ARM64_LIB_SHA256}"
+    exe_sha="${XGC_ZENOH_BIONIC_PYTHON_ARM64_EXEC_SHA256}"
+    lib_sha="${XGC_ZENOH_BIONIC_PYTHON_ARM64_LIB_SHA256}"
     metadata="${script_dir}/bionic-runtime-metadata-arm64.json"
     ;;
   *) echo 'Bionic Python runtime supports amd64 and arm64' >&2; exit 1 ;;
 esac
 
-source_dir="${UV_PYTHON_INSTALL_DIR:?UV_PYTHON_INSTALL_DIR must select the existing image runtime}/cpython-${XGC2_ZENOH_BIONIC_PYTHON_VERSION}-linux-${machine}-gnu"
+source_dir="${UV_PYTHON_INSTALL_DIR:?UV_PYTHON_INSTALL_DIR must select the existing image runtime}/cpython-${XGC_ZENOH_BIONIC_PYTHON_VERSION}-linux-${machine}-gnu"
 printf '%s  %s\n' "${exe_sha}" "${source_dir}/bin/python3.12" | sha256sum --check --quiet
 printf '%s  %s\n' "${lib_sha}" "${source_dir}/lib/libpython3.12.so.1.0" | sha256sum --check --quiet
 cp -a "${source_dir}/." "${output}/"
 
 # uv adjusts sysconfig to its installation path. Preserve the same runtime but
 # point this copied prefix at the package's final path, not at the build image.
-"${source_dir}/bin/python3.12" -I - "${output}" "${machine}" "${XGC2_ZENOH_BIONIC_PYTHON_PREFIX}" <<'PY'
+"${source_dir}/bin/python3.12" -I - "${output}" "${machine}" "${XGC_ZENOH_BIONIC_PYTHON_PREFIX}" <<'PY'
 import pathlib, sys, sysconfig
 root, machine, target = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 name = "_sysconfigdata__linux_{}-linux-gnu".format(machine)
@@ -53,4 +53,4 @@ mkdir -p "${licenses}/licenses"
 cp -a "${script_dir}/bionic-runtime-licenses/." "${licenses}/licenses/"
 cp "${metadata}" "${licenses}/PYTHON.json"
 cp "${script_dir}/bionic-runtime.lock" "${licenses}/bionic-runtime.lock"
-echo "staged CPython ${XGC2_ZENOH_BIONIC_PYTHON_VERSION} for ${machine} in ${output}"
+echo "staged CPython ${XGC_ZENOH_BIONIC_PYTHON_VERSION} for ${machine} in ${output}"

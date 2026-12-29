@@ -5,7 +5,7 @@ the zenohd router. Both amd64 and arm64 use native builds.
 
 | Ubuntu | Python binding |
 | --- | --- |
-| 18.04 | Isolated Python 3.12 at /opt/xgc2/zenoh/bin/python |
+| 18.04 | Isolated Python 3.12 at /opt/xgc/zenoh/bin/python |
 | 20.04 | System Python 3.8 |
 | 22.04 | Native SDK and router only |
 | 24.04 | System Python 3.12 |
@@ -17,7 +17,7 @@ Configure the signed package source for your Ubuntu release first.
 ```sh
 sudo apt update
 sudo apt install xgc-zenoh
-/opt/xgc2/zenoh/bin/zenohd --version
+/opt/xgc/zenoh/bin/zenohd --version
 ```
 
 ## Link a C++ program

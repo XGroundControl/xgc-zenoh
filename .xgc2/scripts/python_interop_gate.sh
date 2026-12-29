@@ -25,7 +25,7 @@ trap cleanup EXIT
 
 port="$("${python_bin}" -c 'import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
 endpoint="udp/127.0.0.1:${port}?rel=1;mixed_rel=1;multistream=1"
-key="xgc2/zenoh/python-interop/ci-$(date +%s%N)-$$"
+key="xgc/zenoh/python-interop/ci-$(date +%s%N)-$$"
 "${python_bin}" - "${endpoint}" > "${work}/router.json" <<'PY'
 import json, sys
 json.dump({"mode": "router", "listen": {"endpoints": [sys.argv[1]], "exit_on_failure": True},

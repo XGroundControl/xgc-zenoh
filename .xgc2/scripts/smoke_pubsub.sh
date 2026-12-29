@@ -29,6 +29,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # consumer contract, so the gate must prove configure + link, not raw -I/-L.
 find_package(zenohc 1.10.2 EXACT CONFIG REQUIRED)
 find_package(zenohcxx 1.10.2 EXACT CONFIG REQUIRED)
+find_package(xgc_zenoh CONFIG REQUIRED)
 add_executable(zenoh_smoke smoke.c)
 target_link_libraries(zenoh_smoke PRIVATE zenohc::lib)
 add_executable(zenoh_static_smoke smoke.c)
@@ -66,7 +67,7 @@ int main(void) {
     if (z_open(&session, z_move(config), NULL) < 0) { fprintf(stderr, "z_open failed\n"); return 2; }
 
     z_view_keyexpr_t key;
-    if (z_view_keyexpr_from_str(&key, "xgc2/zenoh/ci") < 0) { return 3; }
+    if (z_view_keyexpr_from_str(&key, "xgc/zenoh/ci") < 0) { return 3; }
 
     z_owned_closure_sample_t callback;
     z_closure(&callback, on_sample, NULL, NULL);
@@ -122,6 +123,19 @@ cmake --build "${work}/build" --parallel
 "${work}/build/zenoh_static_smoke"
 "${work}/build/zenohcxx_smoke" || { echo "zenohcxx session open failed" >&2; exit 1; }
 echo "zenoh cxx include/link/session OK"
+for legacy in /opt/xgc2/zenoh /usr/lib/cmake/xgc2_zenoh; do
+  [[ ! -e "${legacy}" && ! -L "${legacy}" ]] || { echo "legacy path still present: ${legacy}" >&2; exit 1; }
+done
+mkdir -p "${work}/neg_legacy"
+cat > "${work}/neg_legacy/CMakeLists.txt" <<'NEGCMAKE'
+cmake_minimum_required(VERSION 3.16)
+project(zenoh_legacy_reject C)
+find_package(xgc2_zenoh CONFIG REQUIRED)
+NEGCMAKE
+if cmake -S "${work}/neg_legacy" -B "${work}/neg_legacy/build" >/dev/null 2>&1; then
+  echo "Legacy find_package(xgc2_zenoh) unexpectedly succeeded." >&2
+  exit 1
+fi
 
 # Official zenohd from this same prefix: start a real UDP router, prove it with
 # an SDK client session linked to exactly that endpoint, then terminate it on

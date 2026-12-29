@@ -17,7 +17,7 @@ distribution="${PACKAGE_DISTRIBUTION:-focal}"
 [[ "$base_version" == "$(product_version)" ]] || { echo "Version disagrees with the descriptor" >&2; exit 1; }
 grep -Fqx "    $distribution: $base_version~$distribution" "${repo_root}/.xgc2/product.yml"
 bash "$script_dir/check_source_pins.sh"
-install_prefix="/opt/xgc2/zenoh"
+install_prefix="/opt/xgc/zenoh"
 [[ "${ZENOH_INSTALL_PREFIX:-$install_prefix}" == "$install_prefix" ]] || exit 2
 
 while (( $# )); do
@@ -46,7 +46,7 @@ case "${distribution}" in
   focal|jammy|noble) libgcc_dep="libgcc-s1" ;;
   *) echo "unsupported distribution ${distribution}" >&2; exit 1 ;;
 esac
-work="$(mktemp -d "${TMPDIR:-/tmp}/xgc2-zenoh-deb.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/xgc-zenoh-deb.XXXXXX")"
 wheel_root=""
 cleanup() { rm -rf -- "${work}" ${wheel_root:+"${wheel_root}"}; }
 trap cleanup EXIT
@@ -75,9 +75,9 @@ for pkg in zenohc zenohcxx; do
   fi
 done
 if [[ -d "${pkg_root}${install_prefix}/lib/cmake/zenohc" ]]; then
-  mkdir -p "${pkg_root}/usr/lib/cmake/xgc2_zenoh"
+  mkdir -p "${pkg_root}/usr/lib/cmake/xgc_zenoh"
   printf '# Product-level alias: pulls in the real package configs.\ninclude("%s/lib/cmake/zenohc/zenohcConfig.cmake")\n' \
-    "${install_prefix}" > "${pkg_root}/usr/lib/cmake/xgc2_zenoh/xgc2_zenohConfig.cmake"
+    "${install_prefix}" > "${pkg_root}/usr/lib/cmake/xgc_zenoh/xgc_zenohConfig.cmake"
 fi
 mkdir -p "${pkg_root}/etc/ld.so.conf.d"
 printf '%s\n' "${install_prefix}/lib" > "${pkg_root}/etc/ld.so.conf.d/xgc-zenoh.conf"
@@ -149,6 +149,10 @@ Description: Zenoh 1.10.2 native SDK and router
  See /usr/share/doc/xgc-zenoh/copyright for the included components.
 EOF
 
+if find "${pkg_root}" -mindepth 1 -path "${pkg_root}/DEBIAN" -prune -o -iname '*xgc2*' -print | grep -q .; then
+  echo "Refusing to pack legacy xgc2 path in payload." >&2
+  exit 1
+fi
 mkdir -p "${output_dir}"
 deb="${output_dir}/${package_name}_${version}_${arch}.deb"
 dpkg-deb --root-owner-group -Zxz --build "${pkg_root}" "${deb}" >/dev/null
