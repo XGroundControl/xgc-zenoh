@@ -87,11 +87,11 @@ jobs:
             distribution: noble
           - arch: amd64
             runner: ubuntu-latest
-            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-bionic-dev:1.0.5@sha256:f755e998a560ea0d1095f76557cd787f1b7ad706675ae9b79a597f9c7597569c
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-bionic-dev:1.0.6@sha256:82c3260eefd4b1c200549c72807974d60f206faa878ed289c06d1f566fcba568
             distribution: bionic
           - arch: arm64
             runner: ubuntu-24.04-arm
-            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-bionic-dev:1.0.5@sha256:f755e998a560ea0d1095f76557cd787f1b7ad706675ae9b79a597f9c7597569c
+            image: ghcr.io/xgc-team/xgc2-images/xgc2-build-bionic-dev:1.0.6@sha256:82c3260eefd4b1c200549c72807974d60f206faa878ed289c06d1f566fcba568
             distribution: bionic
           - arch: amd64
             runner: ubuntu-latest
@@ -134,7 +134,7 @@ jobs:
                   python_version=3.12
                   source ".xgc2/zenoh-python-${ZENOH_PYTHON_VERSION}/bionic-runtime.lock"
                   case "$TARGET_ARCH" in amd64) machine=x86_64 ;; arm64) machine=aarch64 ;; esac
-                  export PYO3_PYTHON="${UV_PYTHON_INSTALL_DIR}/cpython-${XGC2_ZENOH_BIONIC_PYTHON_VERSION}-linux-${machine}-gnu/bin/python3"
+                  export PYO3_PYTHON="${UV_PYTHON_INSTALL_DIR}/cpython-${XGC_ZENOH_BIONIC_PYTHON_VERSION}-linux-${machine}-gnu/bin/python3"
                   export ZENOH_PYTHON_RUNTIME_DIR=/w/.ci/python-runtime
                   mkdir "$ZENOH_PYTHON_RUNTIME_DIR"
                   bash ".xgc2/zenoh-python-${ZENOH_PYTHON_VERSION}/bionic-runtime-stage.sh" "$ZENOH_PYTHON_RUNTIME_DIR"
@@ -162,17 +162,17 @@ jobs:
               case "$PACKAGE_DISTRIBUTION" in
                 focal) python_version=3.8 ;;
                 noble) python_version=3.12 ;;
-                bionic) python_version=3.12; export PYO3_PYTHON=/opt/xgc2/zenoh/bin/python ;;
+                bionic) python_version=3.12; export PYO3_PYTHON=/opt/xgc/zenoh/bin/python ;;
                 jammy) python_version="" ;;
               esac
-              .xgc2/scripts/smoke_pubsub.sh /opt/xgc2/zenoh
+              .xgc2/scripts/smoke_pubsub.sh /opt/xgc/zenoh
               if [[ -n "$python_version" ]]; then
                 "${PYO3_PYTHON:-python3}" -c "import importlib.metadata, sys, zenoh; v=importlib.metadata.version(\"eclipse-zenoh\"); assert v == sys.argv[1], v; print(\"installed zenoh binding\", v, sys.version, zenoh.__file__)" "$ZENOH_PYTHON_VERSION"
                 if [[ "$PACKAGE_DISTRIBUTION" == bionic ]]; then
                   "$PYO3_PYTHON" -c "import dbm.dumb, ssl, sysconfig; print(sysconfig.get_config_var(\"LIBDIR\"))"
-                  (cd /opt/xgc2/zenoh/python/share/licenses/python-build-standalone/licenses && sha256sum --check SHA256SUMS)
+                  (cd /opt/xgc/zenoh/python/share/licenses/python-build-standalone/licenses && sha256sum --check SHA256SUMS)
                 fi
-                .xgc2/scripts/python_interop_gate.sh --prefix /opt/xgc2/zenoh --python "$python_version"
+                .xgc2/scripts/python_interop_gate.sh --prefix /opt/xgc/zenoh --python "$python_version"
               else
                 echo "Jammy retains C SDK and daemon-only support"
               fi
